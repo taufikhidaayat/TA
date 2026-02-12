@@ -1,0 +1,282 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Product {
+  id                     String          @id @default(uuid()) @db.Uuid
+  code                   String?         @unique
+  name                   String
+  description            String?
+  price                  Float
+  stock                  Int             @default(0)
+  imageUrl               String?         @map("image_url")
+  categoryId             String?         @map("category_id") @db.Uuid
+  createdBy              String          @map("created_by")
+  updatedBy              String?         @map("updated_by")
+  createdAt              DateTime        @default(now()) @map("created_at")
+  updatedAt              DateTime        @updatedAt @map("updated_at")
+  brandId                String?         @map("brand_id") @db.Uuid
+  bulkDiscountPrice      Float?          @map("bulk_discount_price")
+  discountPercentage     Float?          @map("discount_percentage")
+  discountPrice          Float?          @map("discount_price")
+  minQuantityForDiscount Int?            @map("min_quantity_for_discount")
+  unit                   String          @map("unit")
+  weight                 Float?          @map("weight")
+  weightUnit             String?         @map("weight_unit")
+  purchasePrice          Decimal?        @map("purchase_price")
+  averageRating          Float?          @default(0) @map("average_rating")
+  ratingCount            Int?            @default(0) @map("rating_count")
+  brand                  Brand?          @relation(fields: [brandId], references: [id])
+  category               Category?       @relation(fields: [categoryId], references: [id])
+  cartItems              CartItem[]
+  orderItems             OrderItem[]
+  productRating          ProductRating[]
+
+  @@map("mst_products")
+}
+
+model Category {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String    @unique
+  description String?
+  createdAt   DateTime  @default(now()) @map("created_at")
+  createdBy   String    @map("created_by")
+  updatedBy   String?   @map("updated_by")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  products    Product[]
+
+  @@map("mst_categories")
+}
+
+model Brand {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String    @unique
+  description String?
+  logoUrl     String?   @map("logo_url")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  createdBy   String    @map("created_by")
+  updatedBy   String?   @map("updated_by")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  products    Product[]
+
+  @@map("mst_brands")
+}
+
+model User {
+  id                    String          @id @default(uuid()) @db.Uuid
+  name                  String
+  email                 String          @unique
+  password              String
+  role                  Role            @default(USER)
+  createdAt             DateTime        @default(now()) @map("created_at")
+  updatedAt             DateTime        @updatedAt @map("updated_at")
+  address               String
+  birthDate             DateTime        @map("birth_date")
+  lastLoginAt           DateTime        @map("last_login_at")
+  phone                 String
+  languagePreference    String?         @default("en") @map("language_preference")
+  profileImageUrl       String?         @map("profile_image_url")
+  isActive              Boolean         @default(true) @map("is_active")
+  isVerified            Boolean         @default(false) @map("is_verified")
+  verificationToken     String?         @unique @map("verification_token")
+  verificationExpiresAt DateTime?       @map("verification_expires_at")
+  resetToken            String?         @unique @map("reset_token")
+  resetTokenExpiresAt   DateTime?       @map("reset_token_expires_at")
+  gender                Gender
+  cartItems             CartItem[]
+  orders                Order[]
+  productRating         ProductRating[]
+
+  @@map("mst_users")
+}
+
+model EmailLog {
+  id        String   @id @default(uuid())
+  email     String
+  type      String
+  status    String
+  error     String?
+  createdAt DateTime @default(now())
+
+  @@map("mst_email_logs")
+}
+
+model Order {
+  id                       String          @id @default(uuid()) @db.Uuid
+  userId                   String          @map("user_id") @db.Uuid
+  orderStatus              OrderStatus     @default(PENDING) @map("order_status")
+  paymentStatus            PaymentStatus   @default(UNPAID) @map("payment_status")
+  paymentMethod            PaymentMethod   @map("payment_method")
+  totalPrice               Decimal         @map("total_price")
+  createdAt                DateTime        @default(now()) @map("created_at")
+  updatedAt                DateTime        @updatedAt @map("updated_at")
+  orderId                  String          @unique @map("order_id")
+  note                     String?
+  amountPaid               Decimal         @default(0) @map("amount_paid")
+  paymentMethodUpdateCount Int             @default(0) @map("payment_method_update_count")
+  histories                OrderHistory[]
+  items                    OrderItem[]
+  user                     User            @relation(fields: [userId], references: [id])
+  payment                  Payment?
+  createdBy                String?         @map("created_by")
+  updatedBy                String?         @map("updated_by")
+  productRatings           ProductRating[]
+
+  @@map("trx_orders")
+}
+
+model OrderItem {
+  id                  String          @id @default(uuid()) @db.Uuid
+  orderId             String          @map("order_id") @db.Uuid
+  productId           String          @map("product_id") @db.Uuid
+  quantity            Int
+  subtotal            Decimal         @default(0) @map("subtotal")
+  actualSubtotal      Decimal?        @map("actual_subtotal")
+  createdAt           DateTime        @default(now()) @map("created_at")
+  updatedAt           DateTime        @updatedAt @map("updated_at")
+  priceAtOrder        Decimal?        @map("price_at_order")
+  actualPriceAtOrder  Decimal?        @map("actual_price_at_order")
+  productName         String?         @map("product_name")
+  priceType           String          @default("REGULAR") @map("price_type")
+  productImageUrl     String?         @map("product_image_url")
+  isReviewed          Boolean         @default(false) @map("is_reviewed")
+  latestPurchasePrice Decimal?        @map("latest_purchase_price")
+  order               Order           @relation(fields: [orderId], references: [id])
+  product             Product         @relation(fields: [productId], references: [id])
+  productRating       ProductRating[]
+
+  @@map("trx_order_items")
+}
+
+model Payment {
+  id            String        @id @default(uuid()) @db.Uuid
+  orderId       String        @unique @map("order_id") @db.Uuid
+  paymentStatus PaymentStatus @default(UNPAID) @map("payment_status")
+  paymentProof  String?       @map("payment_proof")
+  transactionId String?       @map("transaction_id")
+  paidAt        DateTime?     @map("paid_at")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+  order         Order         @relation(fields: [orderId], references: [id])
+
+  @@map("trx_payments")
+}
+
+model OrderHistory {
+  id        String      @id @default(uuid()) @db.Uuid
+  orderId   String      @map("order_id") @db.Uuid
+  status    OrderStatus @map("status")
+  changedAt DateTime    @default(now()) @map("changed_at")
+  notes     String?     @map("notes")
+  order     Order       @relation(fields: [orderId], references: [id])
+  createdBy String?     @map("created_by")
+
+  @@map("trx_order_histories")
+}
+
+model Media {
+  id          String        @id @default(uuid()) @db.Uuid
+  name        String
+  mediaType   String?       @map("media_type")
+  url         String
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+  description String?
+  sequence    Int           @default(0)
+  createdBy   String?       @map("created_by")
+  updatedBy   String?       @map("updated_by")
+  linkType    String?       @map("link_type")
+  linkValue   String?       @map("link_value")
+  bankAccount BankAccount[]
+
+  @@map("mst_media")
+}
+
+model BankAccount {
+  id                String   @id @default(uuid()) @db.Uuid
+  bankName          String?  @map("bank_name")
+  bankAccountNumber String?  @map("bank_account_number")
+  accountHolder     String?  @map("account_holder")
+  isActive          Boolean  @default(true) @map("is_active")
+  createdAt         DateTime @default(now()) @map("created_at")
+  createdBy         String   @map("created_by")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+  updatedBy         String?  @map("updated_by")
+  qrisMediaId       String?  @map("qris_media_id") @db.Uuid
+  qrisMedia         Media?   @relation(fields: [qrisMediaId], references: [id])
+
+  @@map("mst_bank_accounts")
+}
+
+model CartItem {
+  id        String   @id @default(uuid()) @db.Uuid
+  quantity  Int      @default(1)
+  priceType String   @default("REGULAR") @map("price_type")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  productId String   @map("product_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  product   Product  @relation(fields: [productId], references: [id])
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("trx_cart_items")
+}
+
+model ProductRating {
+  id          String    @id @default(uuid()) @db.Uuid
+  productId   String    @map("product_id") @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  orderItemId String    @map("order_item_id") @db.Uuid
+  rating      Int
+  comment     String?
+  isPublic    Boolean   @default(true) @map("is_public")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime? @updatedAt @map("updated_at")
+
+  product   Product   @relation(fields: [productId], references: [id])
+  user      User      @relation(fields: [userId], references: [id])
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id])
+  order     Order[]
+
+  @@unique([orderItemId, userId])
+  @@map("trx_product_ratings")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  SHIPPED
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PENDING
+  CONFIRMED
+  FAILED
+  CANCELLED
+  REJECTED
+}
+
+enum PaymentMethod {
+  BANK_TRANSFER
+  QRIS
+  COD
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
